@@ -4,6 +4,9 @@ A small remix surface built on the Eleven Music API. Generate a track from a pro
 
 Everything it plays is model-generated, so the output is clear to use. That is the point of the sketch: a licensed-first model is the only one that can put remixing in a consumer's hands without a rights conversation first.
 
+Demo: https://share.descript.com/view/MIgYB66S1Zv
+Live: https://vlassonash.github.io/stem-desk
+
 ## Run it
 
 It's one file. Open `index.html` in a browser, paste an API key, press **Generate and split**.
@@ -30,7 +33,23 @@ You can also skip generation and split an existing file — useful for testing w
 
 ## Notes from building it
 
-*(Fill this in as you go — this is the part worth sending.)*
+**Where the time went.** Composition ran about [X] seconds for a
+15-second track; stem separation was the slower half at roughly [Y].
+
+**What surprised me.** Separation returns the full six-stem grid
+regardless of what's in the source. A sparse instrumental gives you
+two channels of music and four of silence. I also asked for no vocals
+and got a vocals stem anyway — empty. Fine for an engineer, confusing
+for anyone else.
+
+**Where it got in the way.** The API key can't sit client-side, so a
+real consumer version needs a server between the user and the model.
+That changes the shape of the thing, and the economics: generation is
+a flat $0.15/minute at every tier.
+
+**Two things I'd fix first.**
+1. Detect empty stems and hide them.
+2. Give the user something to watch while separation runs.
 
 **Where the time went.**
 
