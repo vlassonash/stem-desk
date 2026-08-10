@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stem Desk — Play</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{
+    --bg:#0E1013;
+    --panel:#1A1F25;
+    --panel-hi:#242B33;
+    --edge:#333C45;
+    --ink:#ECEAE5;
+    --muted:#7E8892;
+    --signal:#FFB020;
+    --hot:#E8503A;
+    --ok:#5BC8AF;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,sans-serif;
+    font-size:14px;line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    overscroll-behavior:none;
+  }
+  .label{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.14em;font-weight:600}
+  .mono{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+  .wrap{max-width:1000px;margin:0 auto;padding:24px 18px 60px}
+
+  header.masthead{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;
+    border-bottom:1px solid var(--edge);padding-bottom:16px;margin-bottom:22px}
+  .brand h1{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.06em;
+    font-weight:700;font-size:38px;line-height:.95;margin:0}
+  .brand h1 span{color:var(--signal)}
+  .brand p{margin:7px 0 0;color:var(--muted);max-width:52ch}
+  .masthead nav{font-size:12px;color:var(--muted);text-align:right}
+  .masthead nav a{color:var(--signal);text-decoration:none}
+  .masthead nav a:hover{text-decoration:underline}
+
+  .panel{background:var(--panel);border:1px solid var(--edge);border-radius:3px;padding:16px;margin-bottom:16px}
+  .panel > .panel-title{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.16em;
+    font-weight:700;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:10px;margin:0 0 13px}
+  .panel > .panel-title::after{content:"";flex:1;height:1px;background:var(--edge)}
+
+  label.field{display:block;margin-bottom:11px}
+  label.field > .label{font-size:11px;color:var(--muted);display:block;margin-bottom:5px}
+  input[type=text],input[type=password],input[type=number],textarea,select{
+    width:100%;background:#0A0C0E;color:var(--ink);border:1px solid var(--edge);border-radius:2px;
+    padding:9px 11px;font-family:inherit;font-size:14px}
+  textarea{resize:vertical;min-height:60px;line-height:1.45}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--signal);outline-offset:1px}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row > *{flex:1;min-width:130px}
+
+  button{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.12em;
+    font-weight:600;font-size:14px;background:var(--panel-hi);color:var(--ink);
+    border:1px solid var(--edge);border-radius:2px;padding:10px 18px;cursor:pointer;
+    transition:background .1s,border-color .1s}
+  button:hover:not(:disabled){background:#323b44}
+  button:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.primary{background:var(--signal);color:#0E1013;border-color:var(--signal)}
+  button.primary:hover:not(:disabled){background:#ffc247}
+  .hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+  .hint code{font-family:"IBM Plex Mono",monospace;background:#0A0C0E;padding:1px 4px;border-radius:2px}
+
+  #status{display:none;align-items:center;gap:11px;border:1px solid var(--edge);border-left:3px solid var(--signal);
+    background:#0A0C0E;padding:11px 14px;border-radius:2px;margin-bottom:16px;font-size:13px}
+  #status.show{display:flex}
+  #status.err{border-left-color:var(--hot)}
+  #status.done{border-left-color:var(--ok)}
+  .spinner{width:13px;height:13px;flex:none;border-radius:50%;border:2px solid var(--edge);
+    border-top-color:var(--signal);animation:spin .7s linear infinite}
+  #status.err .spinner,#status.done .spinner{display:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ---------- deck ---------- */
+  #deck{display:none}
+  #deck.show{display:block}
+
+  .hud{display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+    background:var(--panel);border:1px solid var(--edge);border-bottom:none;
+    border-radius:3px 3px 0 0;padding:12px 16px}
+  .hud .score{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:30px;
+    color:var(--signal);letter-spacing:.02em;line-height:1}
+  .hud .stat{font-size:11px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;
+    font-family:"Barlow Condensed",sans-serif;font-weight:600}
+  .hud .stat b{display:block;font-family:"IBM Plex Mono",monospace;font-size:17px;
+    color:var(--ink);letter-spacing:0;font-weight:500;margin-top:2px}
+  .hud .spacer{flex:1}
+
+  /* bar pulse strip */
+  .clockbar{height:5px;background:#0A0C0E;border-left:1px solid var(--edge);border-right:1px solid var(--edge);
+    display:flex;gap:1px;padding:0}
+  .clockbar i{flex:1;background:#1D242B;transition:background .04s}
+  .clockbar i.on{background:var(--signal)}
+  .clockbar i.beat{background:#2E3843}
+  .clockbar i.beat.on{background:var(--hot)}
+
+  .deckbody{background:var(--panel);border:1px solid var(--edge);border-top:none;
+    border-radius:0 0 3px 3px;padding:16px;display:flex;gap:12px;align-items:stretch}
+
+  .fxcol{display:flex;flex-direction:column;gap:9px;width:96px;flex:none}
+  .pads{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+
+  .pad{
+    position:relative;border:1px solid var(--edge);border-radius:3px;
+    background:var(--panel-hi);color:var(--muted);
+    min-height:82px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:4px;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+    font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.1em;
+    font-weight:700;font-size:15px;padding:8px;
+    transition:background .08s,color .08s,border-color .08s;
+  }
+  .pad small{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:0;
+    text-transform:none;font-weight:400;opacity:.65}
+  .pad.on{background:var(--signal);color:#0E1013;border-color:var(--signal)}
+  .pad.pending{border-color:var(--signal);color:var(--signal)}
+  .pad.pending::after{content:"";position:absolute;inset:0;border-radius:2px;
+    box-shadow:inset 0 0 0 2px var(--signal);opacity:.5;animation:blink .28s steps(2,end) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .pad.solo{background:var(--hot);color:#0E1013;border-color:var(--hot)}
+  .pad.empty{opacity:.35;cursor:not-allowed}
+
+  .fx{min-height:0;flex:1;font-size:13px;border-radius:3px;background:var(--panel-hi);
+    border:1px solid var(--edge);color:var(--muted);cursor:pointer;user-select:none;
+    -webkit-tap-highlight-color:transparent;
+    font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.12em;font-weight:700;
+    display:flex;align-items:center;justify-content:center;transition:background .06s,color .06s}
+  .fx:active,.fx.fire{background:var(--ok);color:#0E1013;border-color:var(--ok)}
+
+  .toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);pointer-events:none;
+    font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.16em;
+    font-weight:700;font-size:34px;color:var(--signal);opacity:0;text-shadow:0 2px 20px rgba(0,0,0,.8)}
+  .toast.pop{animation:pop 1s ease-out}
+  @keyframes pop{0%{opacity:0;transform:translateX(-50%) scale(.8)}
+    18%{opacity:1;transform:translateX(-50%) scale(1.06)}
+    70%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-26px) scale(1)}}
+
+  .transport{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+  .transport .spacer{flex:1}
+
+  /* results */
+  #results{display:none;text-align:center;padding:34px 16px}
+  #results.show{display:block}
+  #results .final{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:64px;
+    color:var(--signal);line-height:1;margin:10px 0 4px}
+  #results .grade{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;
+    letter-spacing:.2em;font-weight:700;font-size:16px;color:var(--muted)}
+  .scores{max-width:340px;margin:24px auto 0;text-align:left}
+  .scores li{display:flex;justify-content:space-between;padding:6px 0;
+    border-bottom:1px solid var(--edge);font-family:"IBM Plex Mono",monospace;font-size:13px}
+  .scores li span:first-child{color:var(--muted)}
+
+  footer.colophon{margin-top:28px;padding-top:14px;border-top:1px solid var(--edge);
+    color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+  @media (max-width:760px){
+    .brand h1{font-size:28px}
+    .deckbody{flex-direction:column}
+    .fxcol{width:auto;flex-direction:row}
+    .fx{min-height:46px}
+    .pads{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="brand">
+      <h1>Stem <span>Play</span></h1>
+      <p>The Romplr mechanic, rebuilt on Eleven Music. Loops only switch on the bar, so nothing you press can sound wrong.</p>
+    </div>
+    <nav>
+      <span class="label" style="display:block;color:var(--ink);margin-bottom:3px">Also</span>
+      <a href="index.html">The mixing desk →</a>
+    </nav>
+  </header>
+
+  <div id="setup">
+    <div class="panel">
+      <p class="panel-title">Connection</p>
+      <div class="row">
+        <label class="field" style="flex:2">
+          <span class="label">ElevenLabs API key</span>
+          <input type="password" id="key" placeholder="sk_…" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field">
+          <span class="label">API base</span>
+          <input type="text" id="base" value="https://api.elevenlabs.io">
+        </label>
+      </div>
+      <p class="hint">Key stays in this tab. If the browser blocks the call, run <code>node proxy.js</code> and use <code>http://localhost:8787</code>.</p>
+    </div>
+
+    <div class="panel">
+      <p class="panel-title">Build a mixkit</p>
+      <label class="field">
+        <span class="label">Prompt</span>
+        <textarea id="prompt">Punchy 100 BPM funk-soul with live drums, fat electric bass, wah rhythm guitar, Rhodes, horn stabs and a strong lead vocal. Tight, dry, four-to-the-floor feel.</textarea>
+      </label>
+      <div class="row">
+        <label class="field">
+          <span class="label">BPM (must match the prompt)</span>
+          <input type="number" id="bpm" value="100" min="60" max="180" step="1">
+        </label>
+        <label class="field">
+          <span class="label">Length</span>
+          <select id="len">
+            <option value="30000">30 seconds</option>
+            <option value="45000" selected>45 seconds</option>
+            <option value="60000">60 seconds</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="label">Stem split</span>
+          <select id="stems">
+            <option value="six_stems_v1" selected>Six stems</option>
+            <option value="four_stems_v1">Four stems</option>
+          </select>
+        </label>
+      </div>
+      <div class="row" style="align-items:center">
+        <button class="primary" id="go" style="flex:none">Build mixkit</button>
+        <button id="pickfile" style="flex:none">Use a file instead</button>
+        <input type="file" id="file" accept="audio/*" hidden>
+      </div>
+      <p class="hint">The API returns no tempo, so the grid has to be told the BPM. State it in the prompt and type the same number here — if the grid drifts, that number is wrong.</p>
+    </div>
+  </div>
+
+  <div id="status"><span class="spinner"></span><span id="status-text"></span></div>
+
+  <div id="deck">
+    <div class="hud">
+      <div>
+        <div class="stat">Score</div>
+        <div class="score mono" id="score">0</div>
+      </div>
+      <div class="stat">Bar<b id="barno">1</b></div>
+      <div class="stat">Multiplier<b id="mult">1×</b></div>
+      <div class="spacer"></div>
+      <div class="stat" id="modelabel">Game</div>
+      <div class="stat">Time<b id="clock">1:30</b></div>
+    </div>
+    <div class="clockbar" id="clockbar"></div>
+    <div class="deckbody">
+      <div class="fxcol" id="fxleft"></div>
+      <div class="pads" id="pads"></div>
+      <div class="fxcol" id="fxright"></div>
+    </div>
+    <div class="transport">
+      <button class="primary" id="start">Start game</button>
+      <button id="freestyle">Freestyle</button>
+      <button id="stop">Stop</button>
+      <span class="spacer"></span>
+      <button id="rebuild">New mixkit</button>
+    </div>
+    <p class="hint">Tap a pad to toggle a loop — it lands on the next bar. Hold to solo, and release right on the downbeat for the bonus. FX fire instantly. Keys 1–8 for pads, Q W E R T Y for FX.</p>
+  </div>
+
+  <div id="results" class="panel">
+    <div class="grade" id="grade">Mix complete</div>
+    <div class="final mono" id="final">0</div>
+    <div class="grade" id="breakdown"></div>
+    <div class="transport" style="justify-content:center">
+      <button class="primary" id="again">Play again</button>
+      <button id="backdeck">Back to the pads</button>
+    </div>
+    <ul class="scores" id="hiscores" style="list-style:none;padding:0"></ul>
+  </div>
+
+  <footer class="colophon">
+    <span>Mechanic after Romplr (2009). Source music generated by Eleven Music.</span>
+    <span class="mono">Jon Vlassopulos</span>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- scoring constants (Romplr PRD, Appendix A) ---------------- */
+  var LOOP_VALUE = 100;     // max points for a loop event on the beat
+  var HIT_VALUE  = 150;     // max points for an FX hit on the beat
+  var END_SOLO   = 500;     // bonus for releasing a solo on the downbeat
+  var EVENT_VALUE= 50;      // per-event points, settled at end of each bar
+  var EVENT_CAP  = 5;       // more than this in one bar and the bar scores zero
+  var COOLDOWN   = 4;       // bars between repeat bonuses
+  var GAME_BARS_SECONDS = 90;
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------------- audio state ---------------- */
+  var ctx=null, master=null, tracks=[], duration=0, loopEnd=0;
+  var bar=2.4, startedAt=0, running=false, mode="idle";
+  var rafId=null, lastBar=-1;
+
+  // fx nodes
+  var lp=null, hp=null, shaper=null, gate=null, delay=null, fb=null, comp=null;
+
+  // game state
+  var score=0, barEvents=0, barLoopOn=0, barLoopEvents=0, barHits=0;
+  var lastVarietyBar=-99, lastMultipleBar=-99, lastSoloBar=-99;
+  var gameEndsAt=0, multiplierShown=1;
+  var soloPad=null, soloStartBar=0;
+  var stats={loops:0,hits:0,solos:0,combos:0};
+
+  /* ---------------- status ---------------- */
+  function status(msg,kind){
+    var b=$("status"); b.className="show"+(kind?" "+kind:"");
+    $("status-text").textContent=msg;
+  }
+  function clearStatus(){ $("status").className=""; }
+
+  /* ---------------- api ---------------- */
+  function base(){ return $("base").value.replace(/\/+$/,""); }
+  function key(){ return $("key").value.trim(); }
+
+  async function readError(res){
+    var t=""; try{ t=await res.text(); }catch(e){}
+    try{ var j=JSON.parse(t); var d=j.detail;
+      if(d&&d.message) return d.message;
+      if(typeof d==="string") return d;
+      if(j.message) return j.message;
+    }catch(e){}
+    return t? t.slice(0,300) : ("HTTP "+res.status);
+  }
+
+  async function compose(){
+    var res=await fetch(base()+"/v1/music",{
+      method:"POST",
+      headers:{"xi-api-key":key(),"Content-Type":"application/json"},
+      body:JSON.stringify({
+        prompt:$("prompt").value.trim(),
+        music_length_ms:parseInt($("len").value,10),
+        model_id:"music_v2"
+      })
+    });
+    if(!res.ok) throw new Error(await readError(res));
+    return await res.blob();
+  }
+
+  async function separate(blob){
+    var fd=new FormData();
+    fd.append("file",blob,"source.mp3");
+    fd.append("stem_variation_id",$("stems").value);
+    var res=await fetch(base()+"/v1/music/stem-separation",{
+      method:"POST",headers:{"xi-api-key":key()},body:fd
+    });
+    if(!res.ok) throw new Error(await readError(res));
+    return await res.blob();
+  }
+
+  /* ---------------- unpack ---------------- */
+  function prettyName(p){
+    var n=p.split("/").pop().replace(/\.[^.]+$/,"");
+    return n.replace(/[_-]+/g," ").replace(/\bstem\b/ig,"").trim()||"Stem";
+  }
+
+  function rms(buffer){
+    var d=buffer.getChannelData(0), step=Math.max(1,Math.floor(d.length/8000)), s=0, n=0;
+    for(var i=0;i<d.length;i+=step){ s+=d[i]*d[i]; n++; }
+    return Math.sqrt(s/Math.max(1,n));
+  }
+
+  async function unpack(zipBlob){
+    var zip=await JSZip.loadAsync(zipBlob), entries=[];
+    zip.forEach(function(p,e){ if(!e.dir && /\.(mp3|wav|flac|ogg|m4a)$/i.test(p)) entries.push({p:p,e:e}); });
+    entries.sort(function(a,b){ return a.p.localeCompare(b.p); });
+    if(!entries.length) throw new Error("No audio inside the archive.");
+    if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)();
+    var out=[];
+    for(var i=0;i<entries.length;i++){
+      status("Decoding stem "+(i+1)+" of "+entries.length+"…");
+      var ab=await entries[i].e.async("arraybuffer");
+      var buf=await ctx.decodeAudioData(ab);
+      out.push({name:prettyName(entries[i].p),buffer:buf,level:rms(buf)});
+    }
+    return out;
+  }
+
+  /* ---------------- build the fx chain ---------------- */
+  function buildChain(){
+    master=ctx.createGain(); master.gain.value=0.9;
+    lp=ctx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=20000;
+    hp=ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=20;
+    shaper=ctx.createWaveShaper(); shaper.curve=makeCurve(0); shaper.oversample="2x";
+    gate=ctx.createGain(); gate.gain.value=1;
+    comp=ctx.createDynamicsCompressor();
+    comp.threshold.value=-12; comp.ratio.value=4; comp.attack.value=0.004; comp.release.value=0.18;
+
+    delay=ctx.createDelay(1.0); delay.delayTime.value=0.25;
+    fb=ctx.createGain(); fb.gain.value=0;
+    var wet=ctx.createGain(); wet.gain.value=0.55;
+
+    master.connect(lp); lp.connect(hp); hp.connect(shaper); shaper.connect(gate);
+    gate.connect(comp); comp.connect(ctx.destination);
+    gate.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(comp);
+  }
+
+  function makeCurve(amount){
+    var n=1024, curve=new Float32Array(n), k=amount*60;
+    for(var i=0;i<n;i++){
+      var x=i*2/n-1;
+      curve[i]= amount===0 ? x : (1+k)*x/(1+k*Math.abs(x));
+    }
+    return curve;
+  }
+
+  /* ---------------- mixkit ---------------- */
+  function buildMixkit(stems){
+    stopAll();
+    if(master) try{ master.disconnect(); }catch(e){}
+    buildChain();
+
+    tracks=[]; duration=0;
+    var peak=0;
+    stems.forEach(function(s){ if(s.level>peak) peak=s.level; });
+
+    var host=$("pads"); host.innerHTML="";
+    stems.forEach(function(s,i){
+      var gain=ctx.createGain(); gain.gain.value=0; gain.connect(master);
+      var quiet = s.level < peak*0.04;      // stem came back effectively empty
+      var t={name:s.name,buffer:s.buffer,gain:gain,src:null,on:false,pending:null,quiet:quiet,idx:i};
+      tracks.push(t);
+      duration=Math.max(duration,s.buffer.duration);
+
+      var pad=document.createElement("div");
+      pad.className="pad"+(quiet?" empty":"");
+      pad.setAttribute("role","button");
+      pad.setAttribute("tabindex", quiet?"-1":"0");
+      pad.innerHTML='<span>'+s.name.replace(/[<>&]/g,"")+'</span>'+
+                    '<small>'+(quiet?"empty":(i+1))+'</small>';
+      host.appendChild(pad);
+      t.el=pad;
+      if(!quiet) wirePad(t,pad);
+    });
+
+    bar = 240/parseFloat($("bpm").value||100);          // one bar = 4 beats
+    loopEnd = Math.max(bar, Math.floor(duration/bar)*bar); // snap loop to whole bars
+
+    buildFx();
+    buildClockbar();
+    $("setup").style.display="none";
+    $("results").className="panel";
+    $("deck").className="show";
+  }
+
+  function buildClockbar(){
+    var cb=$("clockbar"); cb.innerHTML="";
+    for(var i=0;i<16;i++){
+      var s=document.createElement("i");
+      if(i%4===0) s.className="beat";
+      cb.appendChild(s);
+    }
+  }
+
+  /* ---------------- fx definitions ---------------- */
+  var FX=[
+    {id:"sweep", label:"Sweep", side:0, run:function(now){
+      lp.frequency.cancelScheduledValues(now);
+      lp.frequency.setValueAtTime(20000,now);
+      lp.frequency.exponentialRampToValueAtTime(320,now+bar*0.5);
+      lp.frequency.exponentialRampToValueAtTime(20000,now+bar);
+    }},
+    {id:"stutter", label:"Stutter", side:0, run:function(now){
+      var step=bar/16, t=now;
+      gate.gain.cancelScheduledValues(now);
+      for(var i=0;i<8;i++){
+        gate.gain.setValueAtTime(i%2?0.06:1,t);
+        t+=step;
+      }
+      gate.gain.setValueAtTime(1,t);
+    }},
+    {id:"crush", label:"Crush", side:0, run:function(now){
+      shaper.curve=makeCurve(0.8);
+      setTimeout(function(){ shaper.curve=makeCurve(0); }, (bar/4)*1000);
+    }},
+    {id:"throw", label:"Throw", side:1, run:function(now){
+      delay.delayTime.setValueAtTime(bar/8,now);
+      fb.gain.cancelScheduledValues(now);
+      fb.gain.setValueAtTime(0.62,now);
+      fb.gain.linearRampToValueAtTime(0,now+bar*0.9);
+    }},
+    {id:"drop", label:"Drop", side:1, run:function(now){
+      var next=nextBarAt(now);
+      gate.gain.cancelScheduledValues(now);
+      gate.gain.setValueAtTime(0.0001,Math.max(now,next-bar/4));
+      gate.gain.setValueAtTime(1,next);
+    }},
+    {id:"air", label:"Air", side:1, run:function(now){
+      hp.frequency.cancelScheduledValues(now);
+      hp.frequency.setValueAtTime(20,now);
+      hp.frequency.exponentialRampToValueAtTime(900,now+bar*0.5);
+      hp.frequency.exponentialRampToValueAtTime(20,now+bar);
+    }}
+  ];
+
+  function buildFx(){
+    $("fxleft").innerHTML=""; $("fxright").innerHTML="";
+    FX.forEach(function(fx,i){
+      var b=document.createElement("div");
+      b.className="fx"; b.textContent=fx.label;
+      b.setAttribute("role","button"); b.setAttribute("tabindex","0");
+      (fx.side===0?$("fxleft"):$("fxright")).appendChild(b);
+      fx.el=b;
+      var fire=function(ev){ if(ev) ev.preventDefault(); triggerFx(fx); };
+      b.addEventListener("pointerdown",fire);
+      b.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" "){ fire(e); } });
+    });
+  }
+
+  function triggerFx(fx){
+    if(!running) return;
+    var now=ctx.currentTime;
+    fx.run(now);
+    fx.el.classList.add("fire");
+    setTimeout(function(){ fx.el.classList.remove("fire"); },130);
+    scoreEvent(HIT_VALUE);
+    barEvents++; barHits++; stats.hits++;
+  }
+
+  /* ---------------- pads ---------------- */
+  function wirePad(t,pad){
+    var holdTimer=null, held=false;
+
+    var down=function(ev){
+      ev.preventDefault();
+      if(!running) return;
+      held=false;
+      holdTimer=setTimeout(function(){
+        held=true; startSolo(t);
+      },260);
+    };
+    var up=function(ev){
+      if(ev) ev.preventDefault();
+      if(!running) return;
+      clearTimeout(holdTimer);
+      if(held){ endSolo(t); }
+      else { toggleLoop(t); }
+      held=false;
+    };
+
+    pad.addEventListener("pointerdown",down);
+    pad.addEventListener("pointerup",up);
+    pad.addEventListener("pointerleave",function(){ clearTimeout(holdTimer); if(held){ endSolo(t); held=false; } });
+    pad.addEventListener("keydown",function(e){
+      if(e.repeat) return;
+      if(e.key==="Enter"||e.key===" "){ e.preventDefault(); toggleLoop(t); }
+    });
+  }
+
+  function nextBarAt(now){
+    var elapsed=now-startedAt;
+    return startedAt + Math.ceil(elapsed/bar)*bar;
+  }
+
+  function stepInBar(now){
+    var pos=(now-startedAt)%bar;
+    return Math.floor(pos/(bar/16));
+  }
+
+  // Romplr scoring: max on the 4s, half on the 8s, quarter elsewhere
+  function quantVal(v,now){
+    var s=stepInBar(now);
+    if(s%4===0) return v;
+    if(s%2===0) return Math.round(v/2);
+    return Math.round(v/4);
+  }
+
+  function scoreEvent(v){
+    score += quantVal(v,ctx.currentTime);
+    $("score").textContent=score.toLocaleString();
+  }
+
+  function toggleLoop(t){
+    var now=ctx.currentTime, at=nextBarAt(now);
+    t.pending = !t.on;
+    t.gain.gain.cancelScheduledValues(now);
+    t.gain.gain.setValueAtTime(t.on?1:0, now);
+    t.gain.gain.setValueAtTime(t.pending?1:0, at);
+    t.el.classList.add("pending");
+
+    scoreEvent(LOOP_VALUE);
+    barEvents++; barLoopEvents++;
+    if(t.pending) barLoopOn++;
+    stats.loops++;
+  }
+
+  function startSolo(t){
+    if(soloPad) return;
+    soloPad=t; soloStartBar=currentBar();
+    var now=ctx.currentTime;
+    tracks.forEach(function(o){
+      if(o===t) return;
+      o.gain.gain.cancelScheduledValues(now);
+      o.gain.gain.setTargetAtTime(0,now,0.008);
+    });
+    t.gain.gain.cancelScheduledValues(now);
+    t.gain.gain.setTargetAtTime(1,now,0.008);
+    t.el.classList.add("solo");
+    barEvents++;
+  }
+
+  function endSolo(t){
+    if(soloPad!==t) return;
+    soloPad=null;
+    var now=ctx.currentTime;
+    tracks.forEach(function(o){
+      o.gain.gain.cancelScheduledValues(now);
+      o.gain.gain.setTargetAtTime(o.on?1:0,now,0.01);
+    });
+    t.gain.gain.cancelScheduledValues(now);
+    t.gain.gain.setTargetAtTime(t.on?1:0,now,0.01);
+    t.el.classList.remove("solo");
+    barEvents++; stats.solos++;
+
+    // bonus for releasing on the drop
+    var s=stepInBar(now), b=currentBar();
+    if(s<=1 && b-lastSoloBar>=COOLDOWN){
+      score+=END_SOLO; lastSoloBar=b;
+      $("score").textContent=score.toLocaleString();
+      toast("On the drop  +"+END_SOLO);
+    }
+  }
+
+  /* ---------------- transport ---------------- */
+  async function startAll(){
+    if(!tracks.length) return;
+    if(ctx.state!=="running"){ try{ await ctx.resume(); }catch(e){} }
+    stopSources();
+    startedAt=ctx.currentTime+0.08;
+    tracks.forEach(function(t){
+      var src=ctx.createBufferSource();
+      src.buffer=t.buffer; src.loop=true; src.loopStart=0; src.loopEnd=loopEnd;
+      src.connect(t.gain);
+      src.start(startedAt);
+      t.src=src;
+      t.gain.gain.cancelScheduledValues(0);
+      t.gain.gain.setValueAtTime(t.on?1:0,startedAt);
+    });
+    running=true;
+    lastBar=-1;
+    loop();
+  }
+
+  function stopSources(){
+    tracks.forEach(function(t){
+      if(t.src){ try{ t.src.stop(); }catch(e){} t.src.disconnect(); t.src=null; }
+    });
+  }
+
+  function stopAll(){
+    stopSources(); running=false; mode="idle";
+    cancelAnimationFrame(rafId);
+    if(soloPad){ soloPad.el.classList.remove("solo"); soloPad=null; }
+    tracks.forEach(function(t){ t.on=false; t.pending=null; t.el.classList.remove("on","pending"); });
+    $("clock").textContent="—";
+  }
+
+  function currentBar(){ return Math.floor((ctx.currentTime-startedAt)/bar); }
+
+  function resetGame(){
+    score=0; barEvents=0; barLoopOn=0; barLoopEvents=0; barHits=0;
+    lastVarietyBar=-99; lastMultipleBar=-99; lastSoloBar=-99;
+    stats={loops:0,hits:0,solos:0,combos:0};
+    $("score").textContent="0"; $("mult").textContent="1×";
+    // start with drums up if we can find them
+    tracks.forEach(function(t){
+      t.on = !t.quiet && /drum|beat|perc/i.test(t.name);
+      t.el.classList.toggle("on",t.on);
+      t.el.classList.remove("pending");
+      t.pending=null;
+    });
+    if(!tracks.some(function(t){return t.on;})){
+      var first=tracks.filter(function(t){return !t.quiet;})[0];
+      if(first){ first.on=true; first.el.classList.add("on"); }
+    }
+  }
+
+  function settleBar(b){
+    // per-bar event scoring, PRD Appendix A section III & IV
+    if(barEvents>0 && barEvents<=EVENT_CAP){
+      var pts=barEvents*EVENT_VALUE, mult=1;
+      if(barLoopOn>=2 && barHits>=1 && b-lastVarietyBar>=COOLDOWN){ mult*=2; lastVarietyBar=b; stats.combos++; toast("Variety combo"); }
+      if(barLoopEvents>=3 && b-lastMultipleBar>=COOLDOWN){ mult*=2; lastMultipleBar=b; stats.combos++; toast("Multiple combo"); }
+      score+=pts*mult;
+      multiplierShown=mult;
+      $("mult").textContent=mult+"×";
+      $("score").textContent=score.toLocaleString();
+    } else if(barEvents>EVENT_CAP){
+      multiplierShown=0;
+      $("mult").textContent="0×";
+    } else {
+      $("mult").textContent="1×";
+    }
+    barEvents=0; barLoopOn=0; barLoopEvents=0; barHits=0;
+  }
+
+  function toast(msg){
+    var el=$("toast");
+    el.textContent=msg;
+    el.classList.remove("pop");
+    void el.offsetWidth;
+    el.classList.add("pop");
+  }
+
+  /* ---------------- main loop ---------------- */
+  function loop(){
+    cancelAnimationFrame(rafId);
+    function frame(){
+      if(!running) return;
+      var now=ctx.currentTime, b=currentBar(), s=stepInBar(now);
+
+      if(b!==lastBar){
+        if(lastBar>=0) settleBar(lastBar);
+        // commit pending loop toggles
+        tracks.forEach(function(t){
+          if(t.pending!==null){
+            t.on=t.pending; t.pending=null;
+            t.el.classList.remove("pending");
+            t.el.classList.toggle("on",t.on);
+          }
+        });
+        lastBar=b;
+        $("barno").textContent=(b+1);
+      }
+
+      var cells=$("clockbar").children;
+      for(var i=0;i<cells.length;i++) cells[i].classList.toggle("on", i===s);
+
+      if(mode==="game"){
+        var left=Math.max(0,gameEndsAt-now);
+        var m=Math.floor(left/60), sec=Math.floor(left%60);
+        $("clock").textContent=m+":"+(sec<10?"0":"")+sec;
+        if(left<=0){ endGame(); return; }
+      } else {
+        $("clock").textContent="∞";
+      }
+      rafId=requestAnimationFrame(frame);
+    }
+    frame();
+  }
+
+  /* ---------------- game flow ---------------- */
+  async function beginGame(){
+    resetGame();
+    mode="game";
+    $("modelabel").textContent="Game";
+    await startAll();
+    gameEndsAt=ctx.currentTime+GAME_BARS_SECONDS;
+  }
+
+  async function beginFreestyle(){
+    resetGame();
+    mode="free";
+    $("modelabel").textContent="Freestyle";
+    await startAll();
+  }
+
+  function endGame(){
+    stopAll();
+    $("deck").className="";
+    $("results").className="panel show";
+    $("final").textContent=score.toLocaleString();
+    $("grade").textContent = score>28000?"Serious hands" : score>15000?"Nice mix" : score>6000?"Getting there" : "Warm up";
+    $("breakdown").textContent = stats.loops+" loop moves · "+stats.hits+" FX · "+stats.solos+" solos · "+stats.combos+" combos";
+    saveScore(score);
+  }
+
+  function saveScore(v){
+    var list=[];
+    try{ list=JSON.parse(localStorage.getItem("stemplay.scores")||"[]"); }catch(e){}
+    list.push({s:v,d:Date.now()});
+    list.sort(function(a,b){ return b.s-a.s; });
+    list=list.slice(0,5);
+    try{ localStorage.setItem("stemplay.scores",JSON.stringify(list)); }catch(e){}
+    var ul=$("hiscores"); ul.innerHTML="";
+    list.forEach(function(r,i){
+      var li=document.createElement("li");
+      li.innerHTML='<span>'+(i+1)+'</span><span>'+r.s.toLocaleString()+'</span>';
+      ul.appendChild(li);
+    });
+  }
+
+  /* ---------------- flows ---------------- */
+  async function runBuild(fileOnly){
+    if(!key()){ status("Add your API key first.","err"); return; }
+    $("go").disabled=true; $("pickfile").disabled=true;
+    try{
+      var audio;
+      if(fileOnly){ audio=fileOnly; status("Splitting "+fileOnly.name+"…"); }
+      else{
+        status("Composing with Eleven Music…");
+        audio=await compose();
+        status("Splitting into stems. This is the slow part…");
+      }
+      var zip=await separate(audio);
+      var stems=await unpack(zip);
+      buildMixkit(stems);
+      var live=stems.length - tracks.filter(function(t){return t.quiet;}).length;
+      status("Mixkit ready — "+live+" playable stems of "+stems.length+". Press Start game.","done");
+    }catch(err){
+      status(err.message||String(err),"err");
+    }finally{
+      $("go").disabled=false; $("pickfile").disabled=false;
+    }
+  }
+
+  /* ---------------- wiring ---------------- */
+  $("go").addEventListener("click",function(){ runBuild(null); });
+  $("pickfile").addEventListener("click",function(){ $("file").click(); });
+  $("file").addEventListener("change",function(e){
+    if(e.target.files&&e.target.files[0]) runBuild(e.target.files[0]);
+  });
+
+  $("start").addEventListener("click",beginGame);
+  $("freestyle").addEventListener("click",beginFreestyle);
+  $("stop").addEventListener("click",function(){ stopAll(); clearStatus(); });
+  $("again").addEventListener("click",function(){
+    $("results").className="panel"; $("deck").className="show"; beginGame();
+  });
+  $("backdeck").addEventListener("click",function(){
+    $("results").className="panel"; $("deck").className="show";
+  });
+  $("rebuild").addEventListener("click",function(){
+    stopAll(); $("deck").className=""; $("setup").style.display="block"; clearStatus();
+  });
+
+  document.addEventListener("keydown",function(e){
+    if(!running||e.repeat) return;
+    if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA") return;
+    var n=parseInt(e.key,10);
+    if(n>=1&&n<=8){ var t=tracks[n-1]; if(t&&!t.quiet) toggleLoop(t); return; }
+    var map={q:0,w:1,e:2,r:3,t:4,y:5};
+    if(map[e.key.toLowerCase()]!==undefined){ triggerFx(FX[map[e.key.toLowerCase()]]); }
+  });
+})();
+</script>
+</body>
+</html>
